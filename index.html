@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Candidate Data Transformer Pipeline Playground</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='25' fill='%236366f1'/><text x='25' y='72' font-size='65' fill='white' font-family='sans-serif' font-weight='bold'>C</text></svg>">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    .theme-selector {
+      width: 110px;
+      padding: 0.25rem;
+      font-family: var(--font-sans);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      border-radius: 0.35rem;
+    }
+
+    .small-action-btn {
+      padding: 0.1rem 0.4rem;
+      font-size: 0.7rem;
+    }
+
+    #visual-config-editor {
+      display: none;
+    }
+
+    .mapper-reset-link {
+      font-size: 0.7rem;
+      color: var(--accent);
+      cursor: pointer;
+    }
+
+    .mapper-controls-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 0.6rem;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .mapper-controls-row label {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+    }
+
+    .mapper-checkbox-label {
+      cursor: pointer;
+    }
+
+    .mapper-conf-checkbox {
+      accent-color: var(--primary);
+    }
+
+    .mapper-missing-policy {
+      width: 70px;
+      padding: 0.1rem;
+      font-size: 0.7rem;
+    }
+
+    .header-theme-selector {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      margin-right: 0.5rem;
+    }
+
+    #config-textarea {
+      height: 180px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      <div class="brand-logo">C</div>
+      <h1>Candidate Data Transformer</h1>
+      <span>Pipeline v1.0.0</span>
+    </div>
+    
+    <div class="header-controls">
+      <div class="header-theme-selector">
+        <span class="accent-label"><i class="fa-solid fa-palette"></i> Accent:</span>
+        <select id="theme-selector" class="mapper-select theme-selector" title="Choose accent theme">
+          <option value="indigo">Neon Indigo</option>
+          <option value="mint">Emerald Mint</option>
+          <option value="ruby">Crimson Ruby</option>
+          <option value="gold">Amber Gold</option>
+        </select>
+      </div>
+      <button class="btn btn-secondary" id="btn-load-mock" title="Load sample inputs containing conflicts, different formats, and abbreviations">
+        <i class="fa-solid fa-cloud-arrow-down"></i> Load Example (Ritika V.)
+      </button>
+      <button class="btn btn-secondary" id="btn-clear" title="Clear all text fields">
+        <i class="fa-solid fa-trash-can"></i> Clear All
+      </button>
+      <button class="btn btn-primary" id="btn-run" title="Execute parsing, normalizations, and merges">
+        <i class="fa-solid fa-circle-play"></i> Run Transformer
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Left Sidebar: Raw Source Editor -->
+    <section class="sidebar glass-panel">
+      <div class="panel-title">
+        <i class="fa-solid fa-file-code"></i> Raw Candidate Sources
+      </div>
+      
+      <div class="source-selectors">
+        <button class="source-tab active" data-source="recruiter_csv">CSV Row</button>
+        <button class="source-tab" data-source="ats_json">ATS JSON</button>
+        <button class="source-tab" data-source="github_url">GitHub URL</button>
+        <button class="source-tab" data-source="linkedin_url">LinkedIn URL</button>
+        <button class="source-tab" data-source="resume_text">Resume Text</button>
+        <button class="source-tab" data-source="recruiter_notes">Notes</button>
+      </div>
+
+      <div class="source-editor-container">
+        <div class="editor-label">
+          <span id="editor-title-label">recruiter_csv (Recruiter CSV Row)</span>
+          <span id="editor-length-indicator">0 chars</span>
+        </div>
+        <textarea id="source-textarea" class="editor-textarea" placeholder="Paste recruiter_csv contents here..."></textarea>
+      </div>
+
+      <div class="runtime-config-container">
+        <div class="panel-title">
+          <i class="fa-solid fa-sliders"></i> Runtime Reshaping Config
+        </div>
+        
+        <div class="editor-toggle-row">
+          <button class="editor-toggle-btn active" id="btn-toggle-json">Raw JSON</button>
+          <button class="editor-toggle-btn" id="btn-toggle-mapper">Visual Mapper</button>
+        </div>
+
+        <div id="json-config-editor">
+          <div class="editor-label">
+            <span>JSON Schema Configuration</span>
+            <button class="source-tab small-action-btn" id="btn-config-default">Use Default</button>
+            <button class="source-tab small-action-btn" id="btn-config-box" style="margin-left: 0.2rem;">Use Box Example</button>
+          </div>
+          <textarea id="config-textarea" class="editor-textarea" placeholder='{ "fields": [...], "include_confidence": true, "on_missing": "error" }'></textarea>
+        </div>
+
+        <div id="visual-config-editor">
+          <div class="editor-label">
+            <span>Visual Fields Builder</span>
+            <span class="mapper-reset-link" id="btn-mapper-clear">Reset Form</span>
+          </div>
+          <div class="mapper-container" id="mapper-fields-list">
+            <!-- Populated via Javascript -->
+          </div>
+          <button class="btn-add-field" id="btn-mapper-add"><i class="fa-solid fa-plus"></i> Add Output Field</button>
+          
+          <div class="mapper-controls-row">
+            <label class="mapper-checkbox-label">
+              <input type="checkbox" id="mapper-conf-flag" checked class="mapper-conf-checkbox"> Include Confidence
+            </label>
+            <label class="mapper-control-label">
+              On Missing:
+              <select id="mapper-missing-policy" class="mapper-select mapper-missing-policy">
+                <option value="null">null</option>
+                <option value="omit">omit</option>
+                <option value="error">error</option>
+              </select>
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Side: Dashboard and Trace Log -->
+    <section class="dashboard">
+      <!-- Summary metrics cards -->
+      <div class="stats-row">
+        <div class="stat-card">
+          <span class="stat-label">Candidate Name</span>
+          <span class="stat-value" id="stat-name">—</span>
+        </div>
+        <div class="stat-card stat-card-centered">
+          <span class="stat-label">Overall Confidence</span>
+          <div class="gauge-container">
+            <svg width="90" height="90" viewBox="0 0 100 100">
+              <circle class="gauge-circle-bg" cx="50" cy="50" r="40" />
+              <circle class="gauge-circle-fg" id="gauge-ring" cx="50" cy="50" r="40" stroke-dasharray="251.2" stroke-dashoffset="251.2" />
+            </svg>
+            <span class="gauge-text" id="gauge-value">—</span>
+          </div>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Skills Extracted</span>
+          <span class="stat-value" id="stat-skills">—</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Primary Email</span>
+          <span class="stat-value" id="stat-email">—</span>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <div class="glass-panel dashboard-main-panel">
+        <div class="tabs-header">
+          <button class="tab-btn active" data-tab="tab-overview">
+            <i class="fa-solid fa-square-poll-horizontal"></i> Canonical Output
+          </button>
+          <button class="tab-btn" data-tab="tab-extraction">
+            <i class="fa-solid fa-wand-magic-sparkles"></i> Extraction (Step 1)
+          </button>
+          <button class="tab-btn" data-tab="tab-normalization">
+            <i class="fa-solid fa-scale-balanced"></i> Normalizations (Step 2)
+          </button>
+          <button class="tab-btn" data-tab="tab-resolution">
+            <i class="fa-solid fa-code-compare"></i> Conflict Resolutions (Step 3)
+          </button>
+        </div>
+
+        <!-- Tab 1: Overview & JSON Output -->
+        <div class="tab-content active" id="tab-overview">
+          <!-- AI Heuristic Consensus Summary -->
+          <div class="ai-summary-card" id="ai-summary-block">
+            <h3><i class="fa-solid fa-brain"></i> AI Heuristic Consensus Summary</h3>
+            <p id="ai-summary-text">No summary details generated. Run the transformer to trigger NLP consensus checks.</p>
+          </div>
+
+          <div class="output-header">
+            <div class="output-title">
+              <i class="fa-solid fa-brackets-curly"></i> Transformed JSON Profile
+            </div>
+            <div class="output-actions">
+              <button class="btn btn-secondary btn-sm" id="btn-copy-output">
+                <i class="fa-solid fa-copy"></i> Copy Output
+              </button>
+              <button class="btn btn-accent btn-sm" id="btn-download-output">
+                <i class="fa-solid fa-download"></i> Download JSON
+              </button>
+            </div>
+          </div>
+          <div class="code-wrapper">
+            <div class="code-container" id="code-output-container">
+              <pre><code id="code-output-raw">{ "message": "Please click 'Run Transformer' or 'Load Example' to visualize results." }</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Extraction Trace -->
+        <div class="tab-content" id="tab-extraction">
+          <div class="output-title output-title-mb">
+            <i class="fa-solid fa-database"></i> Structured Fields Extracted per Source
+          </div>
+          <div class="table-scroll-wrapper">
+            <table class="data-table" id="table-extraction">
+              <thead>
+                <tr>
+                  <th>Field Path</th>
+                  <th>Source File/URL</th>
+                  <th>Extraction Method</th>
+                  <th>Value</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td colspan="4" class="empty-cell">
+                    No extraction logs available. Run the pipeline.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Tab 3: Normalization Diffs -->
+        <div class="tab-content" id="tab-normalization">
+          <div class="output-title output-title-mb">
+            <i class="fa-solid fa-code-merge"></i> Values Normalized to Canonical Standards
+          </div>
+          <div class="normalization-grid" id="grid-normalization">
+            <!-- Populated via Javascript -->
+            <div class="empty-grid-msg">
+              No normalization entries. Run the pipeline to view comparisons.
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 4: Conflict Resolution -->
+        <div class="tab-content" id="tab-resolution">
+          <div class="output-title output-title-mb">
+            <i class="fa-solid fa-shield-halved"></i> Rationale-Based Scalar Field Merges
+          </div>
+          <div id="container-resolutions">
+            <div class="empty-section-msg">
+              No conflict resolution decisions logged. Run the pipeline to view trace notes.
+            </div>
+          </div>
+
+          <div class="output-title output-title-mt">
+            <i class="fa-solid fa-table-cells"></i> Source Consensus Grid (Side-by-Side Matrix)
+          </div>
+          <div class="matrix-wrapper">
+            <table class="matrix-table" id="matrix-table-grid">
+              <thead>
+                <tr>
+                  <th>Field</th>
+                  <th>CSV Source</th>
+                  <th>ATS JSON</th>
+                  <th>GitHub Profile</th>
+                  <th>LinkedIn Profile</th>
+                  <th>Resume Text</th>
+                  <th>Recruiter Notes</th>
+                  <th>Resolved Value</th>
+                </tr>
+              </thead>
+              <tbody id="matrix-table-body">
+                <tr>
+                  <td colspan="8" class="empty-cell">
+                    Run the transformer to view side-by-side comparisons.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast-message"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

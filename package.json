@@ -1,0 +1,15 @@
+{
+  "name": "candidate-data-transformer-pipeline",
+  "version": "1.0.0",
+  "description": "Multi-source candidate data transformer pipeline with custom runtime config schema and visual dashboard UI",
+  "type": "module",
+  "main": "src/pipeline.js",
+  "scripts": {
+    "test": "node tests/run.js",
+    "start": "npx -y http-server ./ -p 3000 -c-1",
+    "dev": "npx -y browser-sync start --server --files \"**/*.html, **/*.css, **/*.js\" --port 3000 --no-notify"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
+}
